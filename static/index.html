@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mesh-доставка ПВЗ MVP — RWB</title>
+  <style>
+    * { box-sizing: border-box; font-family: Inter, Arial, sans-serif; }
+    body { margin: 0; background: #0f172a; color: #e2e8f0; }
+    header {
+      background: #1e293b; border-bottom: 1px solid #334155;
+      padding: 14px 24px; display: flex; flex-wrap: wrap; gap: 12px;
+      justify-content: space-between; align-items: center;
+    }
+    .brand { font-weight: 700; font-size: 18px; color: #fff; }
+    .brand span { color: #a855f7; }
+    .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    button, select, input {
+      background: #0f172a; color: #f8fafc; border: 1px solid #475569;
+      border-radius: 8px; padding: 8px 12px; font-size: 13px;
+    }
+    button { cursor: pointer; font-weight: 600; transition: 0.15s; }
+    button:hover { border-color: #a855f7; background: #1e1b4b; }
+    button.primary { background: #7e22ce; border-color: #9333ea; color: #fff; }
+    button.primary:hover { background: #9333ea; }
+    button.danger { background: #7f1d1d; border-color: #dc2626; color: #fff; }
+    .role-btn.active { background: #2563eb; border-color: #60a5fa; color: #fff; }
+
+    main { max-width: 1280px; margin: 20px auto; padding: 0 20px 40px; }
+    .kpi-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px; margin-bottom: 18px;
+    }
+    .card {
+      background: #1e293b; border: 1px solid #334155; border-radius: 12px;
+      padding: 16px; margin-bottom: 16px;
+    }
+    .kpi-title { font-size: 12px; color: #94a3b8; margin-bottom: 6px; }
+    .kpi-val { font-size: 20px; font-weight: 700; color: #fff; }
+    .pos { color: #4ade80; }
+    .neg { color: #f87171; }
+
+    .scenarios-bar { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 16px; }
+    h2, h3 { margin: 0 0 12px; font-size: 16px; color: #f1f5f9; }
+    .form-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { border-bottom: 1px solid #334155; padding: 8px 6px; text-align: left; }
+    th { color: #94a3b8; font-weight: 600; }
+    .badge {
+      display: inline-block; padding: 2px 8px; border-radius: 999px;
+      font-size: 11px; font-weight: 700;
+    }
+    .badge-mesh { background: #14532d; color: #86efac; }
+    .badge-hub { background: #1e3a8a; color: #93c5fd; }
+    .badge-alert { background: #7f1d1d; color: #fca5a5; }
+    .log-box {
+      max-height: 210px; overflow-y: auto; font-size: 12px;
+      background: #0f172a; padding: 10px; border-radius: 8px; border: 1px solid #334155;
+    }
+    .log-line { padding: 4px 0; border-bottom: 1px solid #1e293b; }
+    .hidden { display: none; }
+    .toast {
+      margin-bottom: 14px; padding: 10px 14px; border-radius: 8px;
+      background: #172554; border: 1px solid #3b82f6; font-size: 13px;
+    }
+    .muted { color: #94a3b8; font-size: 12px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">RWB <span>Mesh-доставка ПВЗ</span> · MVP</div>
+    <div class="controls">
+      <button class="role-btn active" id="btn-role-pvz" onclick="setRole('PVZ')">Роль: ПВЗ</button>
+      <button class="role-btn" id="btn-role-seller" onclick="setRole('SELLER')">Роль: Продавец</button>
+      <button onclick="advanceDays(10)">+10 дней</button>
+      <button class="danger" onclick="resetDemo()">Сбросить демо</button>
+    </div>
+  </header>
+
+  <main>
+    <div id="toast" class="toast hidden"></div>
+
+    <div class="card">
+      <h3>5 обязательных сценариев для живого демо</h3>
+      <div class="scenarios-bar">
+        <button class="primary" onclick="runScenario(1)">1. Городской заказ (Mesh)</button>
+        <button class="primary" onclick="runScenario(2)">2. Хаб и магистраль (Межгород)</button>
+        <button class="primary" onclick="runScenario(3)">3. Возврат заказа</button>
+        <button class="primary" onclick="runScenario(4)">4. Ошибка логистики</button>
+        <button class="primary" onclick="runScenario(5)">5. Долгое хранение (+10 дн.)</button>
+      </div>
+    </div>
+
+    <div class="kpi-grid" id="kpi-grid"></div>
+
+    <div class="grid-2">
+      <!-- Блок роли ПВЗ -->
+      <div class="card" id="panel-pvz">
+        <h2>Панель ПВЗ: приёмка на полку и выдача</h2>
+        <div class="form-row">
+          <input id="stock-title" placeholder="Название товара" value="Пауэрбанк 10000 мАч" />
+          <select id="stock-category">
+            <option value="Маленький">Маленький</option>
+            <option value="Средний" selected>Средний</option>
+            <option value="Крупный">Крупный</option>
+          </select>
+          <input id="stock-seller" placeholder="Продавец" value="ИП СкладПро" />
+        </div>
+        <div class="form-row">
+          <select id="stock-pvz">
+            <option value="PVZ-1">PVZ-1 (Йошкар-Ола, Центр)</option>
+            <option value="PVZ-2">PVZ-2 (Йошкар-Ола, Сомбатхей)</option>
+            <option value="PVZ-3">PVZ-3 (Гомзово, вечерний пик)</option>
+          </select>
+          <input id="stock-qty" type="number" min="1" value="6" style="width:80px" />
+          <input id="stock-cells" type="number" min="1" value="2" style="width:95px" title="Ячеек Mesh" />
+          <button class="primary" onclick="acceptStock()">Принять на полку</button>
+        </div>
+
+        <h3>ПВЗ и загрузка квоты ячеек</h3>
+        <table>
+          <thead>
+            <tr><th>ПВЗ</th><th>Город</th><th>Ячейки</th><th>Баланс ПВЗ</th><th>Статус</th></tr>
+          </thead>
+          <tbody id="pvz-table"></tbody>
+        </table>
+      </div>
+
+      <!-- Блок роли Продавца -->
+      <div class="card" id="panel-seller">
+        <h2>Панель Продавца: оформление заказа и операции</h2>
+        <div class="form-row">
+          <select id="order-item"></select>
+          <select id="order-dest">
+            <option value="PVZ-2">В PVZ-2 (Йошкар-Ола)</option>
+            <option value="PVZ-1">В PVZ-1 (Йошкар-Ола)</option>
+            <option value="PVZ-3">В PVZ-3 (Йошкар-Ола)</option>
+            <option value="PVZ-KZN">В PVZ-KZN (Казань — межгород)</option>
+          </select>
+          <input id="order-qty" type="number" min="1" value="1" style="width:75px" />
+          <button class="primary" onclick="createOrder()">Оформить заказ</button>
+        </div>
+
+        <div class="form-row">
+          <select id="action-order"></select>
+          <button onclick="deliverOrder()">Выдать</button>
+          <button onclick="returnOrder()">Возврат</button>
+          <button onclick="logisticsError()">Сбой маршрута</button>
+        </div>
+
+        <h3>Остатки на полках ПВЗ</h3>
+        <table>
+          <thead>
+            <tr><th>ID</th><th>Товар</th><th>Кат.</th><th>Доступно</th><th>Дней</th><th>Баланс прод.</th></tr>
+          </thead>
+          <tbody id="stock-table"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Рекомендация размещения на полках ПВЗ по категориям (прогноз на 30 дн.)</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Категория</th><th>Вероятность выкупа</th><th>Ожид. хранение</th>
+            <th>Экономия возврата</th><th>Плата за хранение</th><th>Выгода продавца</th>
+            <th>Порог вероятности</th><th>Решение</th>
+          </tr>
+        </thead>
+        <tbody id="placement-table"></tbody>
+      </table>
+    </div>
+
+    <div class="card">
+      <h2>Заказы и сравнение экономики (База vs Mesh)</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Заказ</th><th>Товар</th><th>Маршрут</th><th>ETA</th><th>Статус</th>
+            <th>База МП</th><th>Mesh МП</th><th>Эффект МП</th><th>ПВЗ</th><th>Причина выбора</th>
+          </tr>
+        </thead>
+        <tbody id="orders-table"></tbody>
+      </table>
+    </div>
+
+    <div class="card">
+      <h2>Журнал событий</h2>
+      <div class="log-box" id="logs-box"></div>
+    </div>
+  </main>
+
+  <script>
+    let currentRole = "PVZ";
+    let cachedOrders = [];
+
+    function fmtSigned(val) {
+      const sign = val >= 0 ? "+" : "";
+      return `${sign}${val.toFixed(2)} ₽`;
+    }
+
+    function setRole(role) {
+      currentRole = role;
+      document.getElementById("btn-role-pvz").classList.toggle("active", role === "PVZ");
+      document.getElementById("btn-role-seller").classList.toggle("active", role === "SELLER");
+      document.getElementById("panel-pvz").style.borderColor = role === "PVZ" ? "#60a5fa" : "#334155";
+      document.getElementById("panel-seller").style.borderColor = role === "SELLER" ? "#60a5fa" : "#334155";
+    }
+
+    function showToast(msg, isErr = false) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.remove("hidden");
+      el.style.background = isErr ? "#450a0a" : "#172554";
+      el.style.borderColor = isErr ? "#ef4444" : "#3b82f6";
+    }
+
+    async function api(url, method = "GET", body = null) {
+      try {
+        const opts = { method, headers: { "Content-Type": "application/json" } };
+        if (body) opts.body = JSON.stringify(body);
+        const res = await fetch(url, opts);
+        let data = {};
+        try {
+          data = await res.json();
+        } catch (_) {
+          data = { ok: false, error: `HTTP ${res.status}` };
+        }
+        if (!res.ok || data.ok === false) {
+          const errMsg = data.error
+            || (Array.isArray(data.detail) ? "Проверьте корректность введённых чисел" : data.detail)
+            || "Ошибка операции";
+          showToast(errMsg, true);
+          return { ok: false, error: errMsg };
+        }
+        await refreshState();
+        return data;
+      } catch (err) {
+        showToast("Нет связи с сервером. Проверьте, что uvicorn запущен.", true);
+        return { ok: false, error: String(err) };
+      }
+    }
+
+    async function refreshState() {
+      try {
+        const res = await fetch("/api/state");
+        const data = await res.json();
+        cachedOrders = data.orders;
+        renderKPI(data.summary);
+        renderPVZ(data.pvz_nodes, data.summary.mesh_quota_cells);
+        renderStocks(data.stocks);
+        renderPlacement(data.placement_recommendations || []);
+        renderOrders(data.orders);
+        renderLogs(data.logs);
+      } catch (err) {
+        showToast("Не удалось загрузить состояние сервера", true);
+      }
+    }
+
+    function renderKPI(s) {
+      const effClass = s.total_mp_effect_rub >= 0 ? "pos" : "neg";
+      const pvzClass = s.total_pvz_balance_rub >= 0 ? "pos" : "neg";
+      document.getElementById("kpi-grid").innerHTML = `
+        <div class="card"><div class="kpi-title">День симуляции</div><div class="kpi-val">День ${s.current_day}</div></div>
+        <div class="card"><div class="kpi-title">Затраты МП (факт)</div><div class="kpi-val">${s.total_actual_mp_cost.toFixed(2)} ₽</div></div>
+        <div class="card"><div class="kpi-title">Эффект МП (vs Хаб)</div><div class="kpi-val ${effClass}">${fmtSigned(s.total_mp_effect_rub)}</div></div>
+        <div class="card"><div class="kpi-title">Предотвращён убыток</div><div class="kpi-val pos">+${s.total_avoided_loss_rub.toFixed(2)} ₽</div></div>
+        <div class="card"><div class="kpi-title">Доход ПВЗ</div><div class="kpi-val ${pvzClass}">${fmtSigned(s.total_pvz_balance_rub)}</div></div>
+        <div class="card"><div class="kpi-title">Расходы продавцов</div><div class="kpi-val">${s.total_seller_fees_rub.toFixed(2)} ₽</div></div>
+        <div class="card"><div class="kpi-title">Цена для покупателя</div><div class="kpi-val">${s.buyer_delivery_price_rub.toFixed(2)} ₽</div></div>
+        <div class="card"><div class="kpi-title">Заказов (Mesh / Хаб)</div><div class="kpi-val">${s.orders_total} (${s.mesh_orders} / ${s.hub_orders})</div></div>
+      `;
+    }
+
+    function renderPVZ(nodes, quota) {
+      const rows = Object.values(nodes).map(p => {
+        const status = !p.is_available ? "Недоступен" : (p.is_peak_hour ? "Вечерний пик" : "Свободен");
+        const badge = p.is_peak_hour ? `<span class="badge badge-alert">${status}</span>` : status;
+        const balClass = p.balance_rub >= 0 ? "pos" : "neg";
+        return `<tr>
+          <td><b>${p.pvz_id}</b> · ${p.name}</td>
+          <td>${p.city}</td>
+          <td>${p.used_mesh_cells} / ${quota}</td>
+          <td class="${balClass}">${fmtSigned(p.balance_rub)}</td>
+          <td>${badge}</td>
+        </tr>`;
+      }).join("");
+      document.getElementById("pvz-table").innerHTML = rows;
+    }
+
+    function renderStocks(stocks) {
+      const list = Object.values(stocks);
+      const itemSelect = document.getElementById("order-item");
+      const prevItem = itemSelect.value;
+
+      itemSelect.innerHTML = list.map(s =>
+        `<option value="${s.item_id}">${s.item_id} · ${s.title} (ост: ${s.qty_available})</option>`
+      ).join("");
+
+      if (prevItem && list.some(s => s.item_id === prevItem)) {
+        itemSelect.value = prevItem;
+      }
+
+      document.getElementById("stock-table").innerHTML = list.map(s => {
+        const alertBadge = s.long_storage_alert ? ` <span class="badge badge-alert">&gt;10д</span>` : "";
+        return `<tr>
+          <td>${s.item_id}</td>
+          <td>${s.title}</td>
+          <td>${s.category}</td>
+          <td>${s.qty_available} / ${s.qty_total}</td>
+          <td>${s.stored_days} дн.${alertBadge}</td>
+          <td>${s.seller_balance_rub.toFixed(2)} ₽</td>
+        </tr>`;
+      }).join("");
+    }
+
+    function renderPlacement(recs) {
+      document.getElementById("placement-table").innerHTML = recs.map(r => {
+        const bClass = r.recommended ? "badge-mesh" : "badge-alert";
+        const valClass = r.seller_net_benefit_rub >= 0 ? "pos" : "neg";
+        return `<tr>
+          <td><b>${r.category}</b><div class="muted">${r.note}</div></td>
+          <td>${r.sale_prob_30d_pct}%</td>
+          <td>${r.expected_days} дн.</td>
+          <td>${r.expected_return_saving_rub.toFixed(2)} ₽</td>
+          <td>${r.expected_storage_fee_rub.toFixed(2)} ₽</td>
+          <td class="${valClass}"><b>${fmtSigned(r.seller_net_benefit_rub)}</b></td>
+          <td>${r.min_sale_prob_pct}%</td>
+          <td><span class="badge ${bClass}">${r.decision}</span></td>
+        </tr>`;
+      }).join("");
+    }
+
+    function renderOrders(orders) {
+      const orderSelect = document.getElementById("action-order");
+      const prevOrder = orderSelect.value;
+
+      orderSelect.innerHTML = orders.length
+        ? orders.slice().reverse().map(o =>
+            `<option value="${o.order_id}">${o.order_id} (${o.status})</option>`
+          ).join("")
+        : `<option value="">Нет заказов</option>`;
+
+      if (prevOrder && orders.some(o => o.order_id === prevOrder)) {
+        orderSelect.value = prevOrder;
+      }
+
+      document.getElementById("orders-table").innerHTML = orders.slice().reverse().map(o => {
+        const bClass = o.route_type === "MESH" ? "badge-mesh" : "badge-hub";
+        const eClass = o.mp_effect_rub >= 0 ? "pos" : "neg";
+        const pClass = o.pvz_earned_rub >= 0 ? "pos" : "neg";
+        return `<tr>
+          <td><b>${o.order_id}</b></td>
+          <td>${o.title} ×${o.qty}</td>
+          <td><span class="badge ${bClass}">${o.route_type}</span> → ${o.dest_pvz_id}</td>
+          <td><b>${o.eta_hours} ч</b></td>
+          <td>${o.status}</td>
+          <td>${o.base_mp_cost.toFixed(2)} ₽</td>
+          <td>${o.mesh_mp_cost.toFixed(2)} ₽</td>
+          <td class="${eClass}"><b>${fmtSigned(o.mp_effect_rub)}</b></td>
+          <td class="${pClass}">${fmtSigned(o.pvz_earned_rub)}</td>
+          <td>${o.route_reason}</td>
+        </tr>`;
+      }).join("");
+    }
+
+    function renderLogs(logs) {
+      document.getElementById("logs-box").innerHTML = logs.map(l =>
+        `<div class="log-line">${l}</div>`
+      ).join("");
+    }
+
+    async function acceptStock() {
+      const data = await api("/api/stock/accept", "POST", {
+        title: document.getElementById("stock-title").value,
+        category: document.getElementById("stock-category").value,
+        seller_name: document.getElementById("stock-seller").value,
+        pvz_id: document.getElementById("stock-pvz").value,
+        qty: Number(document.getElementById("stock-qty").value),
+        cells_needed: Number(document.getElementById("stock-cells").value),
+      });
+      if (data.ok) showToast(`Товар принят: ${data.item.item_id}`);
+    }
+
+    async function createOrder() {
+      const data = await api("/api/orders", "POST", {
+        item_id: document.getElementById("order-item").value,
+        dest_pvz_id: document.getElementById("order-dest").value,
+        qty: Number(document.getElementById("order-qty").value),
+      });
+      if (data.ok) {
+        const o = data.order;
+        showToast(`Создан ${o.order_id} (${o.route_type}, ${o.eta_hours} ч): ${o.route_reason}`);
+      }
+    }
+
+    async function deliverOrder() {
+      const oid = document.getElementById("action-order").value;
+      if (!oid) {
+        showToast("Сначала создайте хотя бы один заказ", true);
+        return;
+      }
+      const data = await api(`/api/orders/${oid}/deliver`, "POST");
+      if (data.ok) showToast(`Заказ ${oid} выдан`);
+    }
+
+    async function returnOrder() {
+      const oid = document.getElementById("action-order").value;
+      if (!oid) {
+        showToast("Сначала создайте хотя бы один заказ", true);
+        return;
+      }
+      const data = await api("/api/orders/return", "POST", { order_id: oid });
+      if (data.ok) showToast(`Возврат по ${oid} оформлен`);
+    }
+
+    async function logisticsError() {
+      const oid = document.getElementById("action-order").value;
+      if (!oid) {
+        showToast("Сначала создайте хотя бы один заказ", true);
+        return;
+      }
+      const data = await api("/api/orders/logistics-error", "POST", {
+        order_id: oid,
+      });
+      if (data.ok) showToast(`Сбой и перемаршрут по ${oid} → ${data.order.dest_pvz_id}`);
+    }
+
+    async function advanceDays(days) {
+      const data = await api("/api/time/advance", "POST", { days });
+      if (data.ok) {
+        showToast(
+          `Промотано +${days} дн. (День ${data.current_day}). Доход ПВЗ за хранение: ${fmtSigned(data.pvz_storage_net_rub)}`
+        );
+      }
+    }
+
+    async function runScenario(num) {
+      const data = await api(`/api/scenarios/${num}`, "POST");
+      if (data.ok) showToast(`Сценарий выполнен: ${data.scenario}`);
+    }
+
+    async function resetDemo() {
+      const data = await api("/api/reset", "POST");
+      if (data.ok) showToast(data.message);
+    }
+
+    setRole("PVZ");
+    refreshState();
+  </script>
+</body>
+</html>
