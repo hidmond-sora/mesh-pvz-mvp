@@ -471,6 +471,16 @@ class MeshLogisticsEngine:
         total_pvz_earned = round(sum(p.balance_rub for p in self.pvz_nodes.values()), 2)
         total_seller_fees = round(sum(abs(s.seller_balance_rub) for s in self.stocks.values()), 2)
 
+        total_seller_saved_return = round(
+            sum(
+                self.categories[o.category].return_delivery_cost * o.qty
+                for o in self.orders
+                if o.route_type == "MESH" and o.status != "RETURNED" and o.category in self.categories
+            ),
+            2,
+        )
+        total_seller_net_effect = round(total_seller_saved_return - total_seller_fees, 2)
+
         mesh_count = sum(1 for o in self.orders if o.route_type == "MESH")
         hub_count = sum(1 for o in self.orders if o.route_type == "HUB")
 
@@ -488,9 +498,10 @@ class MeshLogisticsEngine:
             "total_mp_effect_rub": total_mp_effect,
             "total_pvz_balance_rub": total_pvz_earned,
             "total_seller_fees_rub": total_seller_fees,
+            "total_seller_saved_return_rub": total_seller_saved_return,
+            "total_seller_net_effect_rub": total_seller_net_effect,
             "buyer_delivery_price_rub": self.cfg.buyer_delivery_price,
         }
-
     def _find_order(self, order_id: str) -> Optional[OrderRecord]:
         for o in self.orders:
             if o.order_id == order_id:

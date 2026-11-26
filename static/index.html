@@ -259,15 +259,23 @@
       }
     }
 
-    function renderKPI(s) {
+function renderKPI(s) {
       const effClass = s.total_mp_effect_rub >= 0 ? "pos" : "neg";
       const pvzClass = s.total_pvz_balance_rub >= 0 ? "pos" : "neg";
+      const sellerNet = s.total_seller_net_effect_rub ?? 0;
+      const sellerSaved = s.total_seller_saved_return_rub ?? 0;
+      const sellerClass = sellerNet >= 0 ? "pos" : "neg";
       document.getElementById("kpi-grid").innerHTML = `
         <div class="card"><div class="kpi-title">День симуляции</div><div class="kpi-val">День ${s.current_day}</div></div>
         <div class="card"><div class="kpi-title">Затраты МП (факт)</div><div class="kpi-val">${s.total_actual_mp_cost.toFixed(2)} ₽</div></div>
         <div class="card"><div class="kpi-title">Эффект МП (vs Хаб)</div><div class="kpi-val ${effClass}">${fmtSigned(s.total_mp_effect_rub)}</div></div>
         <div class="card"><div class="kpi-title">Предотвращён убыток</div><div class="kpi-val pos">+${s.total_avoided_loss_rub.toFixed(2)} ₽</div></div>
         <div class="card"><div class="kpi-title">Доход ПВЗ</div><div class="kpi-val ${pvzClass}">${fmtSigned(s.total_pvz_balance_rub)}</div></div>
+        <div class="card">
+          <div class="kpi-title">Эффект продавцов (vs возврат)</div>
+          <div class="kpi-val ${sellerClass}">${fmtSigned(sellerNet)}</div>
+          <div class="muted">Экономия возврата: +${sellerSaved.toFixed(2)} ₽</div>
+        </div>
         <div class="card"><div class="kpi-title">Расходы продавцов</div><div class="kpi-val">${s.total_seller_fees_rub.toFixed(2)} ₽</div></div>
         <div class="card"><div class="kpi-title">Цена для покупателя</div><div class="kpi-val">${s.buyer_delivery_price_rub.toFixed(2)} ₽</div></div>
         <div class="card"><div class="kpi-title">Заказов (Mesh / Хаб)</div><div class="kpi-val">${s.orders_total} (${s.mesh_orders} / ${s.hub_orders})</div></div>
